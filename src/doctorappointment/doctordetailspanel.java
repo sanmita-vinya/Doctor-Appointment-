@@ -113,9 +113,13 @@ public class doctordetailspanel extends JPanel {
         content.repaint();
     }
 
-    private void rateDoctor(doctor d, int stars) {
+        private void rateDoctor(doctor d, int stars) {
         user u = manager.getCurrentUser();
-        if (u == null) return;
+        if (u == null) {
+            JOptionPane.showMessageDialog(this, "Please login to rate a doctor.",
+                    "Login Required", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
         String error = manager.rate(d, u.getPhone(), stars);
         if (error != null) {
             JOptionPane.showMessageDialog(this, error, "Cannot Rate", JOptionPane.INFORMATION_MESSAGE);

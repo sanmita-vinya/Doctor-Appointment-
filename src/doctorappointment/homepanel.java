@@ -1,6 +1,8 @@
 package doctorappointment;
 
 import javax.swing.*;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -9,21 +11,43 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.function.Consumer;
 
-/** Home screen: doctor cards on the left, "My Appointments" on the right. */
+/** Home screen: search bar + login, doctor cards on the left, "My Appointments" on the right. */
 public class homepanel extends JPanel {
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("EEE, dd MMM yyyy");
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("hh:mm a");
 
     private final appointmentmanager manager;
     private final Consumer<doctor> onDoctorSelected;
-    private final Runnable onLogout;
+    private final Runnable onLogin, onLogout;
     private final JPanel appointmentList = new JPanel();
     private final JPanel grid = new JPanel(new GridLayout(0, 3, 16, 16));
     private final JLabel greeting = theme.label(" ", 14, true, theme.TEXT);
+    private final theme.roundedbutton loginBtn = new theme.roundedbutton("Login", theme.PRIMARY);
+    private final theme.roundedbutton logoutBtn = new theme.roundedbutton("Logout", theme.WHITE);
 
-    public homepanel(appointmentmanager manager, Consumer<doctor> onDoctorSelected, Runnable onLogout) {
+    /** Search box that shows a grey hint while it is empty. */
+    private final JTextField search = new JTextField() {
+        @Override
+        protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            if (getText().isEmpty()) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                g2.setColor(theme.SUBTEXT);
+                g2.setFont(getFont());
+                FontMetrics fm = g2.getFontMetrics();
+                g2.drawString("Search doctors by name or specialization",
+                        getInsets().left, (getHeight() + fm.getAscent() - fm.getDescent()) / 2);
+                g2.dispose();
+            }
+        }
+    };
+
+    public homepanel(appointmentmanager manager, Consumer<doctor> onDoctorSelected,
+                     Runnable onLogin, Runnable onLogout) {
         this.manager = manager;
         this.onDoctorSelected = onDoctorSelected;
+        this.onLogin = onLogin;
         this.onLogout = onLogout;
         setLayout(new BorderLayout(18, 18));
         setBackground(theme.BG);
@@ -45,14 +69,29 @@ public class homepanel extends JPanel {
         left.setLayout(new BoxLayout(left, BoxLayout.Y_AXIS));
         left.add(theme.label("MediCare Clinic", 26, true, theme.TEXT));
         left.add(Box.createVerticalStrut(4));
-        left.add(theme.label("Choose a doctor to see their details and book an appointment", 13, false, theme.SUBTEXT));
+        left.add(theme.label("Find a doctor and book your appointment", 13, false, theme.SUBTEXT));
 
-        theme.roundedbutton logout = new theme.roundedbutton("Logout", theme.WHITE);
-        logout.addActionListener(e -> onLogout.run());
+        // search bar
+        search.setFont(theme.font(14, false));
+        search.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(0xE3D9D0), 1, true),
+                BorderFactory.createEmptyBorder(8, 14, 8, 14)));
+        search.setPreferredSize(new Dimension(300, 40));
+        search.getDocument().addDocumentListener(new DocumentListener() {
+            @Override public void insertUpdate(DocumentEvent e) { fillDoctorCards(); }
+            @Override public void removeUpdate(DocumentEvent e) { fillDoctorCards(); }
+            @Override public void changedUpdate(DocumentEvent e) { fillDoctorCards(); }
+        });
+
+        loginBtn.addActionListener(e -> onLogin.run());
+        logoutBtn.addActionListener(e -> onLogout.run());
+
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
         right.setOpaque(false);
+        right.add(search);
         right.add(greeting);
-        right.add(logout);
+        right.add(loginBtn);
+        right.add(logoutBtn);
 
         header.add(left, BorderLayout.WEST);
         header.add(right, BorderLayout.EAST);
@@ -78,11 +117,22 @@ public class homepanel extends JPanel {
         return section;
     }
 
+    /** Fills the grid with doctor cards that match the search text. */
     private void fillDoctorCards() {
+        String q = search.getText().trim().toLowerCase();
         grid.removeAll();
         List<doctor> doctors = manager.getDoctors();
+        int shown = 0;
         for (int i = 0; i < doctors.size(); i++) {
-            grid.add(buildDoctorCard(doctors.get(i), theme.CARD_COLORS[i % theme.CARD_COLORS.length]));
+            doctor d = doctors.get(i);
+            boolean match = q.isEmpty() || d.getName().toLowerCase().contains(q)
+                    || d.getSpecialization().toLowerCase().contains(q);
+            if (!match) continue;
+            grid.add(buildDoctorCard(d, theme.CARD_COLORS[i % theme.CARD_COLORS.length]));
+            shown++;
+        }
+        if (shown == 0) {
+            grid.add(theme.label("No doctors found for \"" + search.getText().trim() + "\"", 14, false, theme.SUBTEXT));
         }
         grid.revalidate();
         grid.repaint();
@@ -158,20 +208,35 @@ public class homepanel extends JPanel {
         return box;
     }
 
-    /** Rebuilds the greeting, doctor cards and "My Appointments". Call after any change. */
+    /** Rebuilds the top bar, doctor cards and "My Appointments". Call after any change. */
     public void refresh() {
         user u = manager.getCurrentUser();
-        greeting.setText(u == null ? " " : "Hello, " + u.getName());
+        boolean loggedIn = (u != null);
+        greeting.setText(loggedIn ? "Hello, " + u.getName() : " ");
+        greeting.setVisible(loggedIn);
+        loginBtn.setVisible(!loggedIn);
+        logoutBtn.setVisible(loggedIn);
         fillDoctorCards();
 
         appointmentList.removeAll();
-        List<appointment> list = manager.getMyAppointments();
-        if (list.isEmpty()) {
-            appointmentList.add(theme.label("No appointments yet.", 13, false, theme.SUBTEXT));
-        }
-        for (appointment a : list) {
-            appointmentList.add(buildAppointmentItem(a));
-            appointmentList.add(Box.createVerticalStrut(10));
+        if (!loggedIn) {
+            JLabel msg = theme.label("<html>Login to view and manage<br>your appointments.</html>", 13, false, theme.SUBTEXT);
+            msg.setAlignmentX(LEFT_ALIGNMENT);
+            theme.roundedbutton go = new theme.roundedbutton("Login", theme.PRIMARY);
+            go.setAlignmentX(LEFT_ALIGNMENT);
+            go.addActionListener(e -> onLogin.run());
+            appointmentList.add(msg);
+            appointmentList.add(Box.createVerticalStrut(12));
+            appointmentList.add(go);
+        } else {
+            List<appointment> list = manager.getMyAppointments();
+            if (list.isEmpty()) {
+                appointmentList.add(theme.label("No appointments yet.", 13, false, theme.SUBTEXT));
+            }
+            for (appointment a : list) {
+                appointmentList.add(buildAppointmentItem(a));
+                appointmentList.add(Box.createVerticalStrut(10));
+            }
         }
         appointmentList.revalidate();
         appointmentList.repaint();

@@ -6,7 +6,7 @@ import java.awt.*;
 /** Login and registration screen for patients. */
 public class loginpanel extends JPanel {
     private final appointmentmanager manager;
-    private final Runnable onLoggedIn;
+    private final Runnable onLoggedIn, onBack;
     private final CardLayout forms = new CardLayout();
     private final JPanel formPanel = new JPanel(forms);
 
@@ -17,22 +17,31 @@ public class loginpanel extends JPanel {
     private final JPasswordField regPass = theme.passwordfield();
     private final JPasswordField regConfirm = theme.passwordfield();
 
-    public loginpanel(appointmentmanager manager, Runnable onLoggedIn) {
+    public loginpanel(appointmentmanager manager, Runnable onLoggedIn, Runnable onBack) {
         this.manager = manager;
         this.onLoggedIn = onLoggedIn;
+        this.onBack = onBack;
         setLayout(new GridBagLayout());
         setBackground(theme.BG);
 
         theme.roundedpanel card = new theme.roundedpanel(theme.SKY, 32);
         card.setLayout(new BorderLayout(0, 14));
         card.setBorder(BorderFactory.createEmptyBorder(28, 38, 28, 38));
-        card.setPreferredSize(new Dimension(470, 560));
+        card.setPreferredSize(new Dimension(470, 590));
 
         JPanel head = new JPanel();
         head.setOpaque(false);
         head.setLayout(new BoxLayout(head, BoxLayout.Y_AXIS));
+        JButton backBtn = linkButton("< Back to Home");
+        backBtn.setAlignmentX(LEFT_ALIGNMENT);
+        backBtn.addActionListener(e -> {
+            forms.show(formPanel, "login");
+            onBack.run();
+        });
+        head.add(backBtn);
+        head.add(Box.createVerticalStrut(8));
         JLabel title = theme.label("MediCare Clinic", 28, true, theme.TEXT);
-        JLabel sub = theme.label("Sign in to book and manage your appointments", 13, false, theme.SUBTEXT);
+        JLabel sub = theme.label("Login to book and manage your appointments", 13, false, theme.SUBTEXT);
         title.setAlignmentX(LEFT_ALIGNMENT);
         sub.setAlignmentX(LEFT_ALIGNMENT);
         head.add(title);
