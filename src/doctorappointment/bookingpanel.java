@@ -16,10 +16,9 @@ public class bookingpanel extends JPanel {
     private final Runnable onBack, onBooked;
     private doctor selecteddoctor;
 
-    private final JLabel heading = theme.label("Book Appointment", 24, true, theme.TEXT);
     private final JLabel subHeading = theme.label(" ", 14, false, theme.SUBTEXT);
-    private final JTextField nameField = styledField();
-    private final JTextField phoneField = styledField();
+    private final JTextField nameField = theme.textfield();
+    private final JTextField phoneField = theme.textfield();
     private final JComboBox<LocalDate> dateBox = new JComboBox<>();
     private final JComboBox<LocalTime> timeBox = new JComboBox<>();
 
@@ -34,6 +33,9 @@ public class bookingpanel extends JPanel {
         card.setLayout(new GridBagLayout());
         card.setBorder(BorderFactory.createEmptyBorder(26, 34, 26, 34));
         card.setPreferredSize(new Dimension(520, 480));
+
+        phoneField.setEditable(false);                       // phone comes from the logged-in account
+        phoneField.setBackground(new Color(0xF3EEE9));
 
         for (int i = 0; i < 14; i++) dateBox.addItem(LocalDate.now().plusDays(i));
         dateBox.setRenderer(new DefaultListCellRenderer() {
@@ -58,7 +60,7 @@ public class bookingpanel extends JPanel {
         c.gridx = 0; c.weightx = 1; c.fill = GridBagConstraints.HORIZONTAL;
         c.insets = new Insets(4, 0, 4, 0);
         int row = 0;
-        c.gridy = row++; card.add(heading, c);
+        c.gridy = row++; card.add(theme.label("Book Appointment", 24, true, theme.TEXT), c);
         c.gridy = row++; c.insets = new Insets(0, 0, 14, 0); card.add(subHeading, c);
         c.insets = new Insets(8, 0, 2, 0);
         c.gridy = row++; card.add(theme.label("Patient Name", 13, true, theme.TEXT), c);
@@ -93,21 +95,13 @@ public class bookingpanel extends JPanel {
         add(card);
     }
 
-    private static JTextField styledField() {
-        JTextField f = new JTextField();
-        f.setFont(theme.font(14, false));
-        f.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(0xE3D9D0), 1, true),
-                BorderFactory.createEmptyBorder(7, 10, 7, 10)));
-        return f;
-    }
-
     /** Called before showing the screen. */
     public void setDoctor(doctor d) {
         this.selecteddoctor = d;
         subHeading.setText("with " + d.getName() + " (" + d.getSpecialization() + ")");
-        nameField.setText("");
-        phoneField.setText("");
+        user u = manager.getCurrentUser();
+        nameField.setText(u == null ? "" : u.getName());     // can be changed to book for someone else
+        phoneField.setText(u == null ? "" : u.getPhone());
         // open on the first date that still has a free slot
         int first = 0;
         for (int i = 0; i < dateBox.getItemCount(); i++) {
@@ -138,10 +132,14 @@ public class bookingpanel extends JPanel {
             loadTimes();
             return;
         }
-        JOptionPane.showMessageDialog(this,
+        appointment booked = new appointment(selecteddoctor.getName(), date, time,
+                nameField.getText().trim(), phoneField.getText().trim());
+        int print = JOptionPane.showConfirmDialog(this,
                 "Appointment confirmed!\n\nDoctor: " + selecteddoctor.getName() + "\nDate: " + date.format(DATE_FMT)
-                        + "\nTime: " + time.format(TIME_FMT) + "\nPatient: " + nameField.getText().trim(),
-                "Booking Confirmed", JOptionPane.INFORMATION_MESSAGE);
+                        + "\nTime: " + time.format(TIME_FMT) + "\nPatient: " + booked.getPatientName()
+                        + "\n\nDo you want to view / print the appointment slip?",
+                "Booking Confirmed", JOptionPane.YES_NO_OPTION, JOptionPane.INFORMATION_MESSAGE);
+        if (print == JOptionPane.YES_OPTION) slipprinter.show(this, booked, selecteddoctor);
         onBooked.run();
     }
 }

@@ -8,16 +8,20 @@ import java.util.List;
 /** A doctor's profile and working hours (used to generate time slots). */
 public class doctor {
     private final String name, specialization, qualification, about;
-    private final int experience, fee, slotMinutes;
+    private final int experience, fee, slotMinutes, baseReviews;
+    private final double baseRating;
     private final LocalTime startTime, endTime;
 
     public doctor(String name, String specialization, String qualification, int experience,
-                  int fee, String about, LocalTime startTime, LocalTime endTime, int slotMinutes) {
+                  int fee, double baseRating, int baseReviews, String about,
+                  LocalTime startTime, LocalTime endTime, int slotMinutes) {
         this.name = name;
         this.specialization = specialization;
         this.qualification = qualification;
         this.experience = experience;
         this.fee = fee;
+        this.baseRating = baseRating;
+        this.baseReviews = baseReviews;
         this.about = about;
         this.startTime = startTime;
         this.endTime = endTime;
@@ -30,6 +34,8 @@ public class doctor {
     public String getAbout() { return about; }
     public int getExperience() { return experience; }
     public int getFee() { return fee; }
+    public double getBaseRating() { return baseRating; }
+    public int getBaseReviews() { return baseReviews; }
 
     public String getTimings() {
         DateTimeFormatter f = DateTimeFormatter.ofPattern("hh:mm a");

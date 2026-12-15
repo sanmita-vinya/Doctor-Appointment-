@@ -26,6 +26,12 @@ public class appointment {
     public String getPatientName() { return patientName; }
     public String getPhone() { return phone; }
 
+    /** A short reference number printed on the appointment slip, e.g. MC04821. */
+    public String getRef() {
+        int h = Math.abs((doctorName + date + time + phone).hashCode() % 100000);
+        return String.format("MC%05d", h);
+    }
+
     public String toCsv() {
         return String.join(",", doctorName.replace(",", " "), date.toString(),
                 time.toString(), patientName.replace(",", " "), phone);

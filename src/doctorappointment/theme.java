@@ -2,6 +2,12 @@ package doctorappointment;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.event.MouseMotionAdapter;
+import java.awt.geom.Path2D;
+import java.awt.geom.Rectangle2D;
+import java.util.function.IntConsumer;
 
 /** Pastel colours, fonts and small reusable UI components. */
 public class theme {
@@ -18,6 +24,8 @@ public class theme {
     public static final Color SECONDARY = new Color(0xE9E4F3);   // back / cancel buttons
     public static final Color DANGER    = new Color(0xF8C5CC);
     public static final Color WHITE     = Color.WHITE;
+    public static final Color GOLD      = new Color(0xF2B33D);   // filled star
+    public static final Color STAR_EMPTY = new Color(255, 255, 255, 190);
 
     public static final Color[] CARD_COLORS = {LAVENDER, MINT, PEACH, PINK, SKY, LEMON};
 
@@ -30,6 +38,26 @@ public class theme {
         l.setFont(font(size, bold));
         l.setForeground(color);
         return l;
+    }
+
+    /** Styled text field used in the forms. */
+    public static JTextField textfield() {
+        JTextField f = new JTextField();
+        styleField(f);
+        return f;
+    }
+
+    public static JPasswordField passwordfield() {
+        JPasswordField f = new JPasswordField();
+        styleField(f);
+        return f;
+    }
+
+    private static void styleField(JTextField f) {
+        f.setFont(font(14, false));
+        f.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(0xE3D9D0), 1, true),
+                BorderFactory.createEmptyBorder(7, 10, 7, 10)));
     }
 
     private static Color shade(Color c, double f) {
@@ -119,6 +147,84 @@ public class theme {
             FontMetrics fm = g2.getFontMetrics();
             g2.drawString(initials, (size - fm.stringWidth(initials)) / 2,
                     (size - fm.getHeight()) / 2 + fm.getAscent());
+            g2.dispose();
+        }
+    }
+
+    /**
+     * Row of 5 stars. Shows a rating (partial stars allowed, e.g. 4.6).
+     * If an IntConsumer is given, the stars are clickable (1 to 5).
+     */
+    public static class stars extends JComponent {
+        private static final int GAP = 3;
+        private double rating;
+        private double hover = -1;
+        private final int size;
+
+        public stars(double rating, int size) {
+            this(rating, size, null);
+        }
+
+        public stars(double rating, int size, IntConsumer onPick) {
+            this.rating = rating;
+            this.size = size;
+            Dimension d = new Dimension(size * 5 + GAP * 4, size);
+            setPreferredSize(d);
+            setMinimumSize(d);
+            setMaximumSize(d);
+            if (onPick != null) {
+                setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                addMouseListener(new MouseAdapter() {
+                    @Override public void mouseClicked(MouseEvent e) { onPick.accept(starAt(e.getX())); }
+                    @Override public void mouseExited(MouseEvent e) { hover = -1; repaint(); }
+                });
+                addMouseMotionListener(new MouseMotionAdapter() {
+                    @Override public void mouseMoved(MouseEvent e) { hover = starAt(e.getX()); repaint(); }
+                });
+            }
+        }
+
+        private int starAt(int x) {
+            return Math.max(1, Math.min(5, x / (size + GAP) + 1));
+        }
+
+        public void setRating(double r) {
+            this.rating = r;
+            repaint();
+        }
+
+        private Path2D.Double starShape(double x, double y, double s) {
+            Path2D.Double p = new Path2D.Double();
+            double cx = x + s / 2, cy = y + s / 2, outer = s / 2, inner = s / 5;
+            for (int i = 0; i < 10; i++) {
+                double r = (i % 2 == 0) ? outer : inner;
+                double a = -Math.PI / 2 + i * Math.PI / 5;
+                double px = cx + r * Math.cos(a), py = cy + r * Math.sin(a);
+                if (i == 0) p.moveTo(px, py); else p.lineTo(px, py);
+            }
+            p.closePath();
+            return p;
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            double shown = hover > 0 ? hover : rating;
+            for (int i = 0; i < 5; i++) {
+                int x = i * (size + GAP);
+                Path2D.Double star = starShape(x, 0, size);
+                g2.setColor(STAR_EMPTY);
+                g2.fill(star);
+                double part = Math.max(0, Math.min(1, shown - i));
+                if (part > 0) {
+                    Shape old = g2.getClip();
+                    g2.clip(new Rectangle2D.Double(x, 0, size * part, size));
+                    g2.setColor(GOLD);
+                    g2.fill(star);
+                    g2.setClip(old);
+                }
+            }
             g2.dispose();
         }
     }
